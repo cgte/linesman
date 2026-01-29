@@ -81,10 +81,10 @@ def create_graph(stats):
         caller_key = _generate_key(stat)
 
         attrs = {
-            'callcount': stat.callcount,
-            'inlinetime': stat.inlinetime,
-            'reccallcount': stat.reccallcount,
-            'totaltime': stat.totaltime,
+            "callcount": stat.callcount,
+            "inlinetime": stat.inlinetime,
+            "reccallcount": stat.reccallcount,
+            "totaltime": stat.totaltime,
         }
         g.add_node(caller_key, **attrs)
 
@@ -93,17 +93,20 @@ def create_graph(stats):
             callee_key = _generate_key(call)
 
             call_attrs = {
-                'callcount': call.callcount,
-                'inlinetime': call.inlinetime,
-                'reccallcount': call.reccallcount,
-                'totaltime': call.totaltime,
+                "callcount": call.callcount,
+                "inlinetime": call.inlinetime,
+                "reccallcount": call.reccallcount,
+                "totaltime": call.totaltime,
             }
 
             # Add the edge using a weight and label
-            g.add_edge(caller_key, callee_key,
-                       weight=call.totaltime,
-                       label=call.totaltime,
-                       **call_attrs)
+            g.add_edge(
+                caller_key,
+                callee_key,
+                weight=call.totaltime,
+                label=call.totaltime,
+                **call_attrs
+            )
 
     return g
 
@@ -136,7 +139,7 @@ class ProfilingSession(object):
         self._uuid = uuid.uuid1()
 
         # Save some environment variables (if available)
-        self.path = environ.get('PATH_INFO')
+        self.path = environ.get("PATH_INFO")
 
         # Some profiling session attributes need to be calculated
         self.duration = max([stat.totaltime for stat in stats])
@@ -147,5 +150,5 @@ class ProfilingSession(object):
 
     @property
     def uuid(self):
-        """ See :term:`session_uuid`. """
+        """See :term:`session_uuid`."""
         return str(self._uuid)

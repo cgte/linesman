@@ -44,7 +44,7 @@ log = logging.getLogger(__name__)
 GRAPH_DIR = os.path.join(gettempdir(), "linesman-graph")
 MEDIA_DIR = resource_filename("linesman", "media")
 TEMPLATES_DIR = resource_filename("linesman", "templates")
-ENABLED_FLAG_FILE = 'linesman-enabled'
+ENABLED_FLAG_FILE = "linesman-enabled"
 
 CUTOFF_TIME_UNITS = 1e9  # Nanoseconds per second
 
@@ -68,11 +68,14 @@ class ProfilingMiddleware(object):
         Space separated list of packages to be charted in the pie graph.
     """
 
-    def __init__(self, app,
-                       profiler_path="/__profiler__",
-                       backend="linesman.backends.sqlite:SqliteBackend",
-                       chart_packages="",
-                       **kwargs):
+    def __init__(
+        self,
+        app,
+        profiler_path="/__profiler__",
+        backend="linesman.backends.sqlite:SqliteBackend",
+        chart_packages="",
+        **kwargs
+    ):
         self.app = app
         self.profiler_path = profiler_path
 
@@ -114,19 +117,18 @@ class ProfilingMiddleware(object):
         req = Request(environ)
 
         self.profiling_enabled = os.path.exists(ENABLED_FLAG_FILE)
-        if req.path_info_peek() != self.profiler_path.strip('/'):
+        if req.path_info_peek() != self.profiler_path.strip("/"):
             if not self.profiling_enabled:
                 return self.app(environ, start_response)
             _locals = locals()
             prof = Profile()
             start_timestamp = datetime.now()
-            prof.runctx(
-                "app = self.app(environ, start_response)", globals(), _locals)
+            prof.runctx("app = self.app(environ, start_response)", globals(), _locals)
             stats = prof.getstats()
             session = ProfilingSession(stats, environ, start_timestamp)
             self._backend.add(session)
 
-            return _locals['app']
+            return _locals["app"]
 
         req.path_info_pop()
 
@@ -171,31 +173,36 @@ class ProfilingMiddleware(object):
 
         Returns a WSGI application.
         """
-        if 'enable' in req.params:
+        if "enable" in req.params:
             try:
                 if not os.path.exists(ENABLED_FLAG_FILE):
-                    open(ENABLED_FLAG_FILE, 'w').close()
+                    open(ENABLED_FLAG_FILE, "w").close()
                 self.profiling_enabled = True
             except IOError:
-                log.error("Unable to create %s to enable profiling",
-                          os.path.abspath(ENABLED_FLAG_FILE))
+                log.error(
+                    "Unable to create %s to enable profiling",
+                    os.path.abspath(ENABLED_FLAG_FILE),
+                )
                 raise
-        elif 'disable' in req.params:
+        elif "disable" in req.params:
             try:
                 if os.path.exists(ENABLED_FLAG_FILE):
                     os.remove(ENABLED_FLAG_FILE)
                 self.profiling_enabled = False
             except IOError:
-                log.error("Unable to delete %s to disable profiling",
-                          os.path.abspath(ENABLED_FLAG_FILE))
+                log.error(
+                    "Unable to delete %s to disable profiling",
+                    os.path.abspath(ENABLED_FLAG_FILE),
+                )
                 raise
 
-        resp = Response(charset='utf8')
+        resp = Response(charset="utf8")
         session_history = self._backend.get_all()
-        resp.unicode_body = self.get_template('list.tmpl').render_unicode(
+        resp.unicode_body = self.get_template("list.tmpl").render_unicode(
             history=session_history,
             path=req.path,
-            profiling_enabled=self.profiling_enabled)
+            profiling_enabled=self.profiling_enabled,
+        )
         return resp
 
     def media(self, req):
@@ -226,17 +233,17 @@ class ProfilingMiddleware(object):
         Returns a WSGI application.
         """
         path_info = req.path_info_peek()
-        if '.' not in path_info:
+        if "." not in path_info:
             return StaticURLParser(GRAPH_DIR)
 
-        fileid, _, ext = path_info.rpartition('.')
+        fileid, _, ext = path_info.rpartition(".")
         if path_info.startswith("thumb-"):
             fileid = fileid[6:]
 
-        if '--' not in fileid:
+        if "--" not in fileid:
             return StaticURLParser(GRAPH_DIR)
 
-        session_uuid, _, cutoff_time = fileid.rpartition('--')
+        session_uuid, _, cutoff_time = fileid.rpartition("--")
         cutoff_time = int(cutoff_time)
 
         # We now have the session_uuid
@@ -248,16 +255,18 @@ class ProfilingMiddleware(object):
             path = os.path.join(GRAPH_DIR, filename)
             if not os.path.exists(path):
                 graph, root_nodes, removed_edges = prepare_graph(
-                    session._graph, cutoff_time, False)
+                    session._graph, cutoff_time, False
+                )
                 draw_graph(graph, path)
                 force_thumbnail_creation = True
 
             thumbnail_filename = "thumb-%s.png" % fileid
             thumbnail_path = os.path.join(GRAPH_DIR, thumbnail_filename)
             if not os.path.exists(thumbnail_path) or force_thumbnail_creation:
-                log.debug("Creating thumbnail for %s at %s.", session_uuid,
-                                                              thumbnail_path)
-                im = Image.open(path, 'r')
+                log.debug(
+                    "Creating thumbnail for %s at %s.", session_uuid, thumbnail_path
+                )
+                im = Image.open(path, "r")
                 im.thumbnail((600, 600), ANTIALIAS)
                 im.save(thumbnail_path)
 
@@ -275,7 +284,7 @@ class ProfilingMiddleware(object):
 
         Returns a WSGI application.
         """
-        resp = Response(charset='utf8')
+        resp = Response(charset="utf8")
         session_uuid = req.path_info_pop()
         if session_uuid == "all":
             deleted_rows = self._backend.delete_all()
@@ -283,11 +292,11 @@ class ProfilingMiddleware(object):
             deleted_rows = self._backend.delete(session_uuid)
         else:
             deleted_rows = 0
-            session_uuids = req.POST.getall('session_uuids[]')
+            session_uuids = req.POST.getall("session_uuids[]")
             if session_uuids:
                 deleted_rows = self._backend.delete_many(session_uuids)
 
-        resp.text = u"%d row(s) deleted." % deleted_rows
+        resp.text = "%d row(s) deleted." % deleted_rows
 
         return resp
 
@@ -302,25 +311,25 @@ class ProfilingMiddleware(object):
 
         Returns a WSGI application.
         """
-        resp = Response(charset='utf8')
+        resp = Response(charset="utf8")
         session_uuid = req.path_info_pop()
         session = self._backend.get(session_uuid)
 
         # If the Session doesn't exist, return an appropriate error
         if not session:
             resp.status = "404 Not Found"
-            resp.text = u"Session `%s' not found." % session_uuid
+            resp.text = "Session `%s' not found." % session_uuid
         else:
             # Otherwise, prepare the graph for display!
-            cutoff_percentage = float(
-                req.params.get('cutoff_percent', 5) or 5) / 100
-            cutoff_time = int(
-                session.duration * cutoff_percentage * CUTOFF_TIME_UNITS)
+            cutoff_percentage = float(req.params.get("cutoff_percent", 5) or 5) / 100
+            cutoff_time = int(session.duration * cutoff_percentage * CUTOFF_TIME_UNITS)
             graph, root_nodes, removed_edges = prepare_graph(
-                session._graph, cutoff_time, True)
-            chart_values = time_per_field(session._graph, root_nodes,
-                                        self.chart_packages)
-            resp.unicode_body = self.get_template('tree.tmpl').render_unicode(
+                session._graph, cutoff_time, True
+            )
+            chart_values = time_per_field(
+                session._graph, root_nodes, self.chart_packages
+            )
+            resp.unicode_body = self.get_template("tree.tmpl").render_unicode(
                 session=session,
                 graph=graph,
                 root_nodes=root_nodes,
@@ -328,7 +337,7 @@ class ProfilingMiddleware(object):
                 application_url=self.profiler_path,
                 cutoff_percentage=cutoff_percentage,
                 cutoff_time=cutoff_time,
-                chart_values=chart_values
+                chart_values=chart_values,
             )
         return resp
 
@@ -392,7 +401,7 @@ def time_per_field(full_graph, root_nodes, fields):
         seen_nodes.append(node_name)
 
         field = is_field(node_name)
-        inlinetime = full_graph.node[node_name]['inlinetime']
+        inlinetime = full_graph.node[node_name]["inlinetime"]
         if field:
             last_seen_field = field
 
@@ -426,22 +435,23 @@ def prepare_graph(source_graph, cutoff_time, break_cycles=False):
     # Some node data could be empty dict
     for node, data in graph.nodes(data=True):
         if not data:
-            data['totaltime'] = 0
+            data["totaltime"] = 0
 
-    max_totaltime = max(data['totaltime']
-                        for node, data in graph.nodes(data=True))
+    max_totaltime = max(data["totaltime"] for node, data in graph.nodes(data=True))
     for node, data in graph.nodes(data=True):
-        data['color'] = "%f 1.0 1.0" % (
-            (1 - (data['totaltime'] / max_totaltime)) / 3)
-        data['style'] = 'filled'
+        data["color"] = "%f 1.0 1.0" % ((1 - (data["totaltime"] / max_totaltime)) / 3)
+        data["style"] = "filled"
 
     cyclic_breaks = []
 
     # Remove nodes where the totaltime is greater than the cutoff time
-    graph.remove_nodes_from([
-        node
-        for node, data in graph.nodes(data=True)
-        if int(data.get('totaltime') * CUTOFF_TIME_UNITS) < cutoff_time])
+    graph.remove_nodes_from(
+        [
+            node
+            for node, data in graph.nodes(data=True)
+            if int(data.get("totaltime") * CUTOFF_TIME_UNITS) < cutoff_time
+        ]
+    )
 
     # Break cycles
     if break_cycles:
@@ -457,9 +467,7 @@ def prepare_graph(source_graph, cutoff_time, break_cycles=False):
                     graph.remove_edge(u, v)
                     cyclic_breaks.append((u, v))
 
-    root_nodes = [node
-                  for node, degree in InDegreeView(graph)
-                  if degree == 0]
+    root_nodes = [node for node, degree in InDegreeView(graph) if degree == 0]
 
     return graph, root_nodes, cyclic_breaks
 
@@ -469,8 +477,10 @@ def profiler_filter_factory(conf, **kwargs):
     Factory for creating :mod:`paste` filters.  Full documentation can be found
     in `the paste docs <http://pythonpaste.org/deploy/#paste-filter-factory>`_.
     """
+
     def filter(app):
         return ProfilingMiddleware(app, **kwargs)
+
     return filter
 
 
