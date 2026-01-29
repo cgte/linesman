@@ -31,13 +31,14 @@ def _generate_key(stat):
     if isinstance(code, str):
         return code
 
+    line_no = code.co_firstlineno
+    _location = code.co_filename
     # If we have a module, generate the module name (a.b.c, etc..)
     module = getmodule(code)
     if module:
-        return ".".join((module.__name__, code.co_name))
-
-    # Otherwise, return a path based on the filename and function name.
-    return "%s.%s" % (code.co_filename, code.co_name)
+        _location = module.__name__
+    # We add lineno since multiple method can have the same name in a module 
+    return f"{_location}.{code.co_name}:{line_no}"
 
 
 def draw_graph(graph, output_path):
